@@ -1,0 +1,40 @@
+probe_config:
+  probe_id: "llama3_1_8b_linear"
+  model_name: "meta-llama/Llama-3.1-8B-Instruct"
+  layer: 16
+
+wandb_project: "hallucination-probes"
+upload_to_hf: false
+
+per_device_train_batch_size: 4
+per_device_eval_batch_size: 4
+probe_head_lr: 1e-3
+max_steps: 1000
+eval_steps: 100
+logging_steps: 10
+seed: 42
+
+train_datasets:
+  - dataset_id: "llama3_1_8b_longfact_train"
+    hf_repo: "obalcells/longfact-annotations"
+    subset: "Meta-Llama-3.1-8B-Instruct"
+    split: "train"
+    max_length: 1536
+    pos_weight: 10.0
+    neg_weight: 10.0
+    default_ignore: false
+    shuffle: true
+    seed: 42
+
+eval_datasets:
+  - dataset_id: "llama3_1_8b_longfact_test"
+    hf_repo: "obalcells/longfact-annotations"
+    subset: "Meta-Llama-3.1-8B-Instruct"
+    split: "test"
+    max_length: 1536
+    pos_weight: 10.0
+    neg_weight: 10.0
+    default_ignore: false
+    shuffle: false
+
+output_dir: "data/probes/llama8b_linear"

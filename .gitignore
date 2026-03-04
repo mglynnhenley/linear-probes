@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+data/
+*.pt
+*.pth
+wandb/
+.venv/
+.uv/
+.modal/

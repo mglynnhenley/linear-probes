@@ -1,0 +1,12 @@
+probe_config:
+  probe_id: "llama3_1_8b_linear"
+  model_name: "meta-llama/Llama-3.1-8B-Instruct"
+  layer: 16
+  probe_path: "data/probes/llama8b_linear"
+
+eval_datasets:
+  - dataset_id: "llama3_1_8b_longfact_test"
+    hf_repo: "obalcells/longfact-annotations"
+    subset: "Meta-Llama-3.1-8B-Instruct"
+    split: "test"
+    max_length: 1536
