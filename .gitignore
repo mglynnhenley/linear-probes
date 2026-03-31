@@ -8,3 +8,5 @@ wandb/
 .venv/
 .uv/
 .modal/
+.claude/skills/*
+!.claude/skills/gstack
