@@ -18,7 +18,7 @@ def main():
     parser.add_argument("--output_hf_dataset_name", required=True)
     parser.add_argument("--output_hf_dataset_subset", default="")
     parser.add_argument("--output_hf_dataset_split", default="test")
-    parser.add_argument("--parallel", type=bool, default=True)
+    parser.add_argument("--parallel", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--max_concurrent_tasks", type=int, default=10)
     parser.add_argument("--no_push", action="store_true")
 

@@ -1,4 +1,4 @@
-"""Training configuration dataclasses."""
+"""Training and extraction configuration dataclasses."""
 
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,6 +36,40 @@ class DatasetConfig:
     shuffle: bool = True
     seed: int = 42
     max_num_samples: Optional[int] = None
+
+
+@dataclass
+class ExtractionDatasetConfig:
+    """Configuration for a dataset to extract activations from."""
+
+    hf_repo: str = ""
+    subset: Optional[str] = None
+    splits: list[str] = field(default_factory=lambda: ["train", "test"])
+    max_length: int = 1536
+    default_ignore: bool = False
+    last_span_token: bool = False
+    pos_weight: float = 10.0
+    neg_weight: float = 10.0
+    shuffle: bool = False
+    seed: int = 42
+
+
+@dataclass
+class ExtractionConfig:
+    """Configuration for activation extraction on Modal."""
+
+    model_name: str = "meta-llama/Llama-3.1-8B-Instruct"
+    layers: list[int] = field(default_factory=lambda: [12, 16, 20, 24])
+    max_length: int = 1536
+    datasets: list[ExtractionDatasetConfig] = field(default_factory=list)
+    run_id: str = ""
+
+    @classmethod
+    def from_yaml(cls, path: Path) -> "ExtractionConfig":
+        """Load config from a YAML file."""
+        raw = load_yaml(path)
+        datasets = [ExtractionDatasetConfig(**d) for d in raw.pop("datasets", [])]
+        return cls(datasets=datasets, **raw)
 
 
 @dataclass

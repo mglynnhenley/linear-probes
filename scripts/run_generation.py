@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from tqdm import tqdm
 
 load_dotenv()
+modal.enable_output()
 
 app = modal.App("completion-generator")
 
@@ -20,7 +21,7 @@ image = (
 
 @app.function(
     image=image,
-    gpu=modal.gpu.A10G(),
+    gpu="A10G",
     secrets=[modal.Secret.from_name("huggingface-secret")],
     timeout=3600,
 )
@@ -84,18 +85,19 @@ def main():
     print(f"Loaded {len(prompts)} prompts")
 
     all_conversations = []
-    for i in tqdm(range(0, len(prompts), args.batch_size), desc="Generating"):
-        batch = prompts[i : i + args.batch_size]
-        completions = generate_completions.remote(
-            batch, args.model_name, args.max_tokens, args.temperature
-        )
-        for prompt, completion in zip(batch, completions):
-            all_conversations.append({
-                "conversation": [
-                    {"role": "user", "content": prompt},
-                    {"role": "assistant", "content": completion},
-                ]
-            })
+    with app.run():
+        for i in tqdm(range(0, len(prompts), args.batch_size), desc="Generating"):
+            batch = prompts[i : i + args.batch_size]
+            completions = generate_completions.remote(
+                batch, args.model_name, args.max_tokens, args.temperature
+            )
+            for prompt, completion in zip(batch, completions):
+                all_conversations.append({
+                    "conversation": [
+                        {"role": "user", "content": prompt},
+                        {"role": "assistant", "content": completion},
+                    ]
+                })
 
     output_ds = Dataset.from_list(all_conversations)
     output_ds.push_to_hub(

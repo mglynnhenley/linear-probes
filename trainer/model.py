@@ -80,6 +80,10 @@ class ValueHeadProbe(nn.Module):
         state_dict = torch.load(path / "value_head.pt", map_location="cpu", weights_only=True)
         probe.value_head.load_state_dict(state_dict)
 
+        device = next(model.parameters()).device
+        dtype = next(model.parameters()).dtype
+        probe.value_head.to(device=device, dtype=dtype)
+
         return probe
 
     def remove_hooks(self):

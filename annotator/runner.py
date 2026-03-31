@@ -4,7 +4,7 @@ import asyncio
 import hashlib
 import logging
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
@@ -44,6 +44,7 @@ class AnnotationConfig:
     parallel: bool = True
     max_concurrent_tasks: int = 10
     push_to_hf: bool = True
+    _file_lock: asyncio.Lock = field(default_factory=asyncio.Lock, init=False, repr=False)
 
     def __post_init__(self):
         os.makedirs(self.output_dir, exist_ok=True)
@@ -150,7 +151,8 @@ async def _process_item(
         return None
 
     item.annotations = annotations
-    save_jsonl(item.model_dump(), cfg.save_path, append=True)
+    async with cfg._file_lock:
+        save_jsonl(item.model_dump(), cfg.save_path, append=True)
     return item
 
 

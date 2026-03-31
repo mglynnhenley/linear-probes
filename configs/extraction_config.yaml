@@ -1,0 +1,11 @@
+model_name: "meta-llama/Llama-3.1-8B-Instruct"
+layers: [12, 16, 20, 24]
+max_length: 1536
+
+datasets:
+  - hf_repo: "obalcells/longfact-annotations"
+    subset: "Meta-Llama-3.1-8B-Instruct"
+    splits: ["train", "test"]
+    pos_weight: 10.0
+    neg_weight: 10.0
+    default_ignore: false

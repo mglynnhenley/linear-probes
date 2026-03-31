@@ -1,11 +1,23 @@
 """Modal backend for serving Llama + hallucination probe."""
 
 import os
+import sys
 from pathlib import Path
 
 import modal
 
 app = modal.App("hallucination-probe")
+
+volume = modal.Volume.from_name("probe-activations", create_if_missing=True)
+VOLUME_PATH = "/vol/activations"
+
+project_root = Path(__file__).resolve().parent.parent
+trainer_mount = modal.Mount.from_local_dir(
+    str(project_root / "trainer"), remote_path="/root/project/trainer"
+)
+utils_mount = modal.Mount.from_local_dir(
+    str(project_root / "utils"), remote_path="/root/project/utils"
+)
 
 image = (
     modal.Image.debian_slim(python_version="3.10")
@@ -28,6 +40,8 @@ MODEL_NAME = "meta-llama/Llama-3.1-8B-Instruct"
     image=image,
     gpu=modal.gpu.A10G(),
     secrets=[modal.Secret.from_name("huggingface-secret")],
+    volumes={VOLUME_PATH: volume},
+    mounts=[trainer_mount, utils_mount],
     timeout=600,
 )
 class ProbeServer:
@@ -35,6 +49,11 @@ class ProbeServer:
     def load_model(self):
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        sys.path.insert(0, "/root/project")
+        from trainer.model import ValueHeadProbe
+
+        volume.reload()
 
         self.tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
         if self.tokenizer.pad_token is None:
@@ -47,9 +66,14 @@ class ProbeServer:
         )
         self.model.eval()
 
-        from trainer.model import ValueHeadProbe
+        probe_run_id = os.environ.get("PROBE_RUN_ID")
+        probe_layer = os.environ.get("PROBE_LAYER")
+        if probe_run_id and probe_layer:
+            probe_path = Path(VOLUME_PATH) / probe_run_id / "probes" / f"layer_{probe_layer}"
+        else:
+            probe_path = Path(PROBE_PATH)
 
-        self.probe = ValueHeadProbe.load(self.model, Path(PROBE_PATH))
+        self.probe = ValueHeadProbe.load(self.model, probe_path)
         self.probe.eval()
         self.device = next(self.model.parameters()).device
 
@@ -97,27 +121,25 @@ class ProbeServer:
         return results
 
 
-@app.function(image=image)
-@modal.web_endpoint(method="POST")
-def generate(request: dict):
-    """HTTP endpoint for text generation with probe scores."""
-    prompt = request.get("prompt", "")
-    max_tokens = request.get("max_tokens", 256)
-    temperature = request.get("temperature", 0.7)
+    @modal.web_endpoint(method="POST")
+    def generate(self, request: dict):
+        """HTTP endpoint for text generation with probe scores."""
+        prompt = request.get("prompt", "")
+        max_tokens = min(max(int(request.get("max_tokens", 256)), 1), 2048)
+        temperature = max(float(request.get("temperature", 0.7)), 0.0)
 
-    server = ProbeServer()
-    tokens = server.generate_with_probe.remote(prompt, max_tokens, temperature)
+        tokens = self.generate_with_probe(prompt, max_tokens, temperature)
 
-    total = len(tokens)
-    flagged = sum(1 for t in tokens if t["prob"] >= 0.6)
-    avg_prob = sum(t["prob"] for t in tokens) / total if total > 0 else 0.0
+        total = len(tokens)
+        flagged = sum(1 for t in tokens if t["prob"] >= 0.6)
+        avg_prob = sum(t["prob"] for t in tokens) / total if total > 0 else 0.0
 
-    return {
-        "tokens": tokens,
-        "stats": {
-            "total_tokens": total,
-            "flagged_count": flagged,
-            "flagged_pct": round(flagged / total, 4) if total > 0 else 0.0,
-            "avg_prob": round(avg_prob, 4),
-        },
-    }
+        return {
+            "tokens": tokens,
+            "stats": {
+                "total_tokens": total,
+                "flagged_count": flagged,
+                "flagged_pct": round(flagged / total, 4) if total > 0 else 0.0,
+                "avg_prob": round(avg_prob, 4),
+            },
+        }
