@@ -3,8 +3,8 @@
 import json
 
 import torch
-import torch.nn as nn
 
+from tests.conftest import FakeModel
 from annotator.models import AnnotatedSpan, DatasetItem
 from annotator.parser import parse_annotation_response
 from annotator.aligner import assign_span_positions
@@ -12,35 +12,6 @@ from trainer.dataset_converters import prepare_longform_dataset
 from trainer.model import ValueHeadProbe
 from trainer.train import compute_loss
 from app.components import score_to_color, render_scored_tokens
-
-
-class FakeConfig:
-    hidden_size = 64
-    num_hidden_layers = 4
-
-
-class FakeLayer(nn.Module):
-    def __init__(self, hidden_size):
-        super().__init__()
-        self.linear = nn.Linear(hidden_size, hidden_size)
-
-    def forward(self, x):
-        return (self.linear(x),)
-
-
-class FakeModel(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.config = FakeConfig()
-        layers = nn.ModuleList([FakeLayer(64) for _ in range(4)])
-        self.model = nn.Module()
-        self.model.layers = layers
-
-    def forward(self, input_ids=None, attention_mask=None):
-        x = torch.randn(input_ids.shape[0], input_ids.shape[1], 64)
-        for layer in self.model.layers:
-            x = layer(x)[0]
-        return x
 
 
 def test_annotation_to_training_pipeline():

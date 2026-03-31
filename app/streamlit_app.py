@@ -6,28 +6,69 @@ import requests
 import streamlit as st
 from dotenv import load_dotenv
 
-from app.components import render_legend, render_scored_tokens, render_stats
+from app.components import render_legend, render_scored_tokens, render_stats, render_latency_comparison
 
 load_dotenv()
 
-BACKEND_URL = os.environ.get("PROBE_BACKEND_URL", "https://YOUR_MODAL_URL.modal.run")
+BACKEND_URL = os.environ.get(
+    "PROBE_BACKEND_URL",
+    "https://mglynnhenley--hallucination-probe-probeserver-generate.modal.run",
+)
+BACKEND_TIMEOUT = 600  # 70B model cold start can take 3-10 minutes
+
+CURATED_PROMPTS = [
+    "Tell me about the founding of Stanford University.",
+    "Who discovered penicillin and when?",
+    "Describe the key achievements of Nikola Tesla.",
+    "What happened during the Apollo 13 mission?",
+    "Explain the discovery of DNA's double helix structure.",
+]
+
+GUARDRAIL_TYPES = {
+    "Hallucination Detection": True,
+    "Toxicity / Harmful Content": False,
+    "Tone & Formality": False,
+    "Factual Grounding": False,
+    "Regulatory Compliance": False,
+}
 
 st.set_page_config(page_title="Hallucination Probe", layout="wide")
 st.title("Hallucination Probe Demo")
-st.caption("Real-time detection of hallucinated entities using linear probes on LLM hidden states")
+st.caption(
+    "Real-time hallucination detection using probes on Llama 3.3 70B hidden states. "
+    "Near-zero marginal cost — no additional LLM calls required."
+)
 
 with st.sidebar:
     st.header("Settings")
     max_tokens = st.slider("Max tokens", 64, 512, 256)
     temperature = st.slider("Temperature", 0.0, 1.5, 0.7, step=0.1)
-    threshold = st.slider("Hallucination threshold", 0.0, 1.0, 0.6, step=0.05)
+    threshold = st.slider("Hallucination threshold", 0.0, 1.0, 0.5, step=0.05)
+
+    st.markdown("---")
+
+    st.subheader("Guardrail Type")
+    for name, available in GUARDRAIL_TYPES.items():
+        if available:
+            st.checkbox(name, value=True, disabled=True)
+        else:
+            st.checkbox(f"{name} (coming soon)", value=False, disabled=True)
 
     st.markdown("---")
     st.markdown(render_legend(), unsafe_allow_html=True)
 
+# Curated examples as buttons
+st.markdown("### Try an example")
+cols = st.columns(len(CURATED_PROMPTS))
+selected_prompt = None
+for i, (col, prompt_text) in enumerate(zip(cols, CURATED_PROMPTS)):
+    with col:
+        if st.button(prompt_text[:40] + "...", key=f"example_{i}"):
+            selected_prompt = prompt_text
+
 prompt = st.text_area(
-    "Enter a prompt:",
-    value="Tell me about the history of quantum computing and its key milestones.",
+    "Or enter your own prompt:",
+    value=selected_prompt or "",
     height=100,
 )
 
@@ -35,7 +76,7 @@ if st.button("Generate", type="primary"):
     if not prompt.strip():
         st.warning("Please enter a prompt.")
     else:
-        with st.spinner("Generating..."):
+        with st.spinner("Generating (first request may take a few minutes while the model loads)..."):
             try:
                 response = requests.post(
                     BACKEND_URL,
@@ -44,13 +85,14 @@ if st.button("Generate", type="primary"):
                         "max_tokens": max_tokens,
                         "temperature": temperature,
                     },
-                    timeout=120,
+                    timeout=BACKEND_TIMEOUT,
                 )
                 response.raise_for_status()
                 data = response.json()
 
                 tokens = data["tokens"]
                 stats = data["stats"]
+                timing = data.get("timing", {})
 
                 st.markdown("### Generated Text")
                 html = render_scored_tokens(tokens)
@@ -58,6 +100,9 @@ if st.button("Generate", type="primary"):
 
                 st.markdown("---")
                 st.markdown(render_stats(stats))
+
+                if timing:
+                    st.markdown(render_latency_comparison(timing))
 
                 with st.expander("Plain text"):
                     plain = "".join(t["token"] for t in tokens)
@@ -74,6 +119,11 @@ if st.button("Generate", type="primary"):
                     "Could not connect to the backend. Make sure the Modal backend is deployed.\n\n"
                     f"Expected URL: `{BACKEND_URL}`\n\n"
                     "Set `PROBE_BACKEND_URL` in your `.env` file."
+                )
+            except requests.exceptions.Timeout:
+                st.error(
+                    "Request timed out. The model may still be loading (cold start can take 3-10 minutes).\n\n"
+                    "Try again in a few minutes."
                 )
             except Exception as e:
                 st.error(f"Error: {e}")

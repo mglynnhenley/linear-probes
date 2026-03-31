@@ -1,0 +1,19 @@
+model_name: "meta-llama/Llama-3.3-70B-Instruct"
+probe_repo: "obalcells/hallucination-probes"
+probe_variant: "llama3_3_70b_lora_lambda_kl_0_05"
+
+# From probe_config.json in the HF repo
+probe_layer_idx: 76
+hidden_size: 8192
+
+# LoRA adapter config (from adapter_config.json)
+lora_rank: 16
+lora_alpha: 32
+lora_target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+
+# GPU config
+gpu: "A100_80GB"
+quantization: "int8"  # via BitsAndBytesConfig(load_in_8bit=True)
+
+# Probe threshold for flagging (entity token precision ~85-98% at 0.5)
+probe_threshold: 0.5

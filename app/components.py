@@ -35,6 +35,21 @@ def render_stats(stats: dict) -> str:
     )
 
 
+def render_latency_comparison(timing: dict) -> str:
+    """Render probe latency vs estimated LLM-as-judge latency."""
+    probe_ms = timing.get("probe_ms", 0)
+    gen_ms = timing.get("generation_ms", 0)
+    # LLM-as-judge typically takes 2-8 seconds per guardrail check
+    llm_judge_ms = 5000
+
+    return (
+        f"**Latency:** Probe: **{probe_ms:.0f}ms** | "
+        f"Generation: {gen_ms:.0f}ms | "
+        f"LLM-as-judge (est.): ~{llm_judge_ms:,}ms "
+        f"(**{llm_judge_ms / max(probe_ms, 1):.0f}x slower**)"
+    )
+
+
 def render_legend() -> str:
     """Render the color legend as HTML."""
     return (
