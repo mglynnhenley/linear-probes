@@ -16,6 +16,9 @@ dependencies = [
     "scikit-learn",
     "tqdm",
     "python-dotenv",
+    "peft>=0.7.0",
+    "bitsandbytes>=0.41.0",
+    "huggingface_hub",
 ]
 
 [build-system]
