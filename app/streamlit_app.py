@@ -10,11 +10,24 @@ from app.components import render_legend, render_scored_tokens, render_stats, re
 
 load_dotenv()
 
-BACKEND_URL = os.environ.get(
-    "PROBE_BACKEND_URL",
-    "https://mglynnhenley--hallucination-probe-probeserver-generate.modal.run",
-)
-BACKEND_TIMEOUT = 600  # 70B model cold start can take 3-10 minutes
+MODEL_CONFIGS = {
+    "Llama 3.3 70B": {
+        "url": os.environ.get(
+            "PROBE_BACKEND_URL_70B",
+            "https://mglynnhenley--hallucination-probe-probeserver-generate.modal.run",
+        ),
+        "label": "Llama 3.3 70B Instruct",
+        "timeout": 600,  # 70B cold start can take 3-10 minutes
+    },
+    "Qwen 2.5 7B": {
+        "url": os.environ.get(
+            "PROBE_BACKEND_URL_QWEN7B",
+            "https://mglynnhenley--hallucination-probe-qwen7b-probeserver-generate.modal.run",
+        ),
+        "label": "Qwen 2.5 7B Instruct",
+        "timeout": 300,  # 7B cold start is faster
+    },
+}
 
 CURATED_PROMPTS = [
     "Tell me about the founding of Stanford University.",
@@ -35,12 +48,15 @@ GUARDRAIL_TYPES = {
 st.set_page_config(page_title="Hallucination Probe", layout="wide")
 st.title("Hallucination Probe Demo")
 st.caption(
-    "Real-time hallucination detection using probes on Llama 3.3 70B hidden states. "
+    "Real-time hallucination detection using probes on LLM hidden states. "
     "Near-zero marginal cost — no additional LLM calls required."
 )
 
 with st.sidebar:
     st.header("Settings")
+    model_choice = st.selectbox("Model", list(MODEL_CONFIGS.keys()))
+    model_config = MODEL_CONFIGS[model_choice]
+    st.caption(f"Using: {model_config['label']}")
     max_tokens = st.slider("Max tokens", 64, 512, 256)
     temperature = st.slider("Temperature", 0.0, 1.5, 0.7, step=0.1)
     threshold = st.slider("Hallucination threshold", 0.0, 1.0, 0.5, step=0.05)
@@ -79,13 +95,13 @@ if st.button("Generate", type="primary"):
         with st.spinner("Generating (first request may take a few minutes while the model loads)..."):
             try:
                 response = requests.post(
-                    BACKEND_URL,
+                    model_config["url"],
                     json={
                         "prompt": prompt,
                         "max_tokens": max_tokens,
                         "temperature": temperature,
                     },
-                    timeout=BACKEND_TIMEOUT,
+                    timeout=model_config["timeout"],
                 )
                 response.raise_for_status()
                 data = response.json()
@@ -117,8 +133,8 @@ if st.button("Generate", type="primary"):
             except requests.exceptions.ConnectionError:
                 st.error(
                     "Could not connect to the backend. Make sure the Modal backend is deployed.\n\n"
-                    f"Expected URL: `{BACKEND_URL}`\n\n"
-                    "Set `PROBE_BACKEND_URL` in your `.env` file."
+                    f"Expected URL: `{model_config['url']}`\n\n"
+                    "Set the backend URL env var in your `.env` file."
                 )
             except requests.exceptions.Timeout:
                 st.error(

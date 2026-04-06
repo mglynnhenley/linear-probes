@@ -1,0 +1,19 @@
+model_name: "Qwen/Qwen2.5-7B-Instruct"
+probe_repo: "obalcells/hallucination-probes"
+probe_variant: "qwen2_5_7b_lora_lambda_kl_0_05"
+
+# From probe_config.json in the HF repo
+probe_layer_idx: 26
+hidden_size: 3584
+
+# LoRA adapter config (from adapter_config.json)
+lora_rank: 16
+lora_alpha: 32
+lora_target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+
+# GPU config — Qwen 7B fits in FP16 (~15GB), no quantization needed
+gpu: "A10G"
+quantization: "none"
+
+# Probe threshold for flagging
+probe_threshold: 0.5
